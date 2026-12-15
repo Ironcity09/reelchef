@@ -306,6 +306,7 @@ export default function Home() {
     [url, source] = useState(""),
     [count, portions] = useState(2);
   const [q, query] = useState(""),
+    [sortOrder, setSortOrder] = useState("default"),
     [cat, category] = useState(""),
     [diet, dietary] = useState(""),
     [time, duration] = useState(""),
@@ -498,6 +499,27 @@ export default function Home() {
         {page === 2 ? "Tippe auf ein Herz, um ein Rezept zu speichern." : ""}
       </p>
     );
+  }
+  function recipeList(rows: Recipe[]) {
+    if (sortOrder === "default" || !rows.length) return cards(rows);
+    const groups = new Map<string, Recipe[]>();
+    for (const recipe of rows) {
+      const group = groups.get(recipe.category) ?? [];
+      group.push(recipe);
+      groups.set(recipe.category, group);
+    }
+    const names = [...groups.keys()].sort((a, b) => a.localeCompare(b, "de"));
+    if (sortOrder === "desc") names.reverse();
+    return names.map((name) => (
+      <section key={name} className="mb-8">
+        <h2 className="mb-4">{name}</h2>
+        {cards(
+          groups
+            .get(name)!
+            .sort((a, b) => a.title.localeCompare(b.title, "de")),
+        )}
+      </section>
+    ));
   }
   const results = recipes.filter(
     (r) =>
@@ -815,7 +837,19 @@ export default function Home() {
                 <button onClick={() => navigate(page)}>Zurücksetzen</button>
               </div>
             )}
-            {cards(results)}
+            <label className="row mb-5 flex flex-wrap items-center gap-3">
+              Sortierung
+              <select
+                className="max-w-56!"
+                value={sortOrder}
+                onChange={(e) => setSortOrder(e.target.value)}
+              >
+                <option value="default">Standard</option>
+                <option value="asc">Kategorie A–Z</option>
+                <option value="desc">Kategorie Z–A</option>
+              </select>
+            </label>
+            {recipeList(results)}
           </>
         )}
         {page === 3 && (

@@ -32,6 +32,30 @@ for (const width of [390, 820, 1440])
     await expect(page.locator("main")).toContainText("100 g Quinoa");
     await click("Rezepte");
     await expect(page.locator("article")).toHaveCount(12);
+    const order = page.getByLabel("Sortierung");
+    const titles = page.locator("article h3");
+    const original = await titles.allTextContents();
+    await order.selectOption("asc");
+    const headings = page.locator("main section h2");
+    const names = await headings.allTextContents();
+    expect(names.length).toBeGreaterThan(1);
+    expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b, "de")));
+    for (const group of await page.locator("main section:has(article)").all()) {
+      const items = await group.locator("article h3").allTextContents();
+      expect(items).toEqual(
+        [...items].sort((a, b) => a.localeCompare(b, "de")),
+      );
+    }
+    expect(await page.evaluate(() => document.body.scrollWidth)).toBe(width);
+    await order.selectOption("desc");
+    await expect(headings).toHaveText([...names].reverse());
+    await order.selectOption("default");
+    await expect(titles).toHaveText(original);
+    await order.selectOption("asc");
+    await click("Favoriten");
+    await expect(order).toHaveValue("asc");
+    await expect(page.locator("article")).toHaveCount(2);
+    await click("Rezepte");
     await page.getByRole("searchbox").fill("Quinoa");
     await expect(page.locator("article")).toHaveCount(1);
     await click("Filter");
@@ -58,13 +82,11 @@ for (const width of [390, 820, 1440])
     await expect(page.locator("dialog")).toContainText("Mein Frühstück");
     await click("Schließen");
     await click("Importe");
-    await file
-      .last()
-      .setInputFiles({
-        name: "kaputt.json",
-        mimeType: "application/json",
-        buffer: Buffer.from("[{}]"),
-      });
+    await file.last().setInputFiles({
+      name: "kaputt.json",
+      mimeType: "application/json",
+      buffer: Buffer.from("[{}]"),
+    });
     await expect(page.getByRole("status")).toContainText(
       "Ungültige JSON-Datei",
     );
