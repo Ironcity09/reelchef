@@ -287,6 +287,15 @@ export default function Queue({
       {inbox.slice(0, visible).map((url) => {
         const j = jobs[url] || {},
           task = prompt(url, j.text || "");
+        function acceptAnswer(raw: string) {
+          try {
+            const answer = parseResult(raw, url);
+            update(url, { answer, raw, error: "", selected: false });
+            edit(url, preview(answer));
+          } catch (e) {
+            update(url, { error: (e as Error).message });
+          }
+        }
         const change = (v: Job) =>
           update(url, { ...v, answer: undefined, error: "", raw: "" });
         return (
@@ -391,6 +400,27 @@ export default function Queue({
                         <textarea readOnly value={task} />
                       </details>
                     )}
+                    <a
+                      href="https://chatgpt.com/"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="my-3"
+                    >
+                      ChatGPT öffnen <ArrowUpRight />
+                    </a>
+                    <button
+                      onClick={async () => {
+                        try {
+                          acceptAnswer(await navigator.clipboard.readText());
+                        } catch {
+                          update(url, {
+                            error: "Bitte die Antwort von Hand einfügen.",
+                          });
+                        }
+                      }}
+                    >
+                      Antwort aus Zwischenablage übernehmen
+                    </button>
                     <label>
                       JSON-Ergebnis von ChatGPT
                       <textarea
@@ -404,15 +434,7 @@ export default function Queue({
                     </label>
                     <button
                       disabled={!j.raw?.trim()}
-                      onClick={() => {
-                        try {
-                          const answer = parseResult(j.raw || "", url);
-                          update(url, { answer, error: "", selected: false });
-                          edit(url, preview(answer));
-                        } catch (e) {
-                          update(url, { error: (e as Error).message });
-                        }
-                      }}
+                      onClick={() => acceptAnswer(j.raw || "")}
                     >
                       JSON prüfen und übernehmen
                     </button>
