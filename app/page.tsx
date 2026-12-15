@@ -45,6 +45,9 @@ import {
   imported,
   schema,
   categories,
+  categoryName,
+  savedCategories,
+  matchCategory,
   diets,
   fmt,
   type State,
@@ -103,7 +106,96 @@ function Modal({
 function choices(items: string[]) {
   return items.map((x) => <option key={x}>{x}</option>);
 }
+function categoryKey(uid: string) {
+  return "reelchef-categories-" + (uid || "demo");
+}
+function loadCategories(uid: string): string[] {
+  try {
+    return savedCategories.parse(
+      JSON.parse(localStorage.getItem(categoryKey(uid)) || "[]"),
+    );
+  } catch {
+    return [];
+  }
+}
+type CategoryProps = {
+  names: string[];
+  createCategory: (name: string) => void;
+};
+function CategoryCreator({ names, createCategory }: CategoryProps) {
+  const [expanded, expand] = useState(false);
+  const [value, input] = useState("");
+  const [error, warn] = useState("");
+  function add() {
+    const parsed = categoryName.safeParse(value);
+    if (!parsed.success)
+      return warn("Bitte einen Namen mit 1 bis 40 Zeichen eingeben.");
+    const duplicate = matchCategory(names, parsed.data);
+    if (duplicate)
+      return warn("Die Kategorie „" + duplicate + "“ gibt es bereits.");
+    try {
+      createCategory(parsed.data);
+      input("");
+      expand(false);
+      warn("");
+    } catch {
+      warn(
+        "Kategorie konnte nicht gespeichert werden. Bitte Browserspeicher prüfen.",
+      );
+    }
+  }
+  return (
+    <div className="my-3 min-w-0">
+      {!expanded ? (
+        <button type="button" className="min-h-11" onClick={() => expand(true)}>
+          <Plus />
+          Neue Kategorie
+        </button>
+      ) : (
+        <div className="panel">
+          <label>
+            Kategoriename
+            <input
+              autoFocus
+              maxLength={40}
+              placeholder="z. B. Meal Prep"
+              value={value}
+              onChange={(e) => {
+                input(e.target.value);
+                warn("");
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+                  e.preventDefault();
+                  add();
+                }
+              }}
+            />
+          </label>
+          {error && <p role="alert">{error}</p>}
+          <div className="mt-3 flex flex-wrap gap-4">
+            <button type="button" className="primary" onClick={add}>
+              Kategorie erstellen
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                expand(false);
+                input("");
+                warn("");
+              }}
+            >
+              Abbrechen
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
 function Editor({
+  names,
+  createCategory,
   draft,
   recipe,
   url,
@@ -113,7 +205,8 @@ function Editor({
   recipe?: Recipe;
   url: string;
   save: (r: Recipe) => Promise<void>;
-}) {
+} & CategoryProps) {
+  const [chosen, selectCategory] = useState(recipe?.category ?? categories[1]);
   const [error, setError] = useState("");
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -229,9 +322,10 @@ function Editor({
           Kategorie
           <select
             name="category"
-            defaultValue={recipe?.category ?? categories[1]}
+            value={chosen}
+            onChange={(e) => selectCategory(e.target.value)}
           >
-            {choices(categories)}
+            {choices(names)}
           </select>
         </label>
         <label>
@@ -241,6 +335,13 @@ function Editor({
           </select>
         </label>
       </div>
+      <CategoryCreator
+        names={names}
+        createCategory={(name) => {
+          createCategory(name);
+          selectCategory(name);
+        }}
+      />
       <label>
         Zutaten · eine pro Zeile
         <textarea
@@ -323,6 +424,7 @@ export default function Home() {
     [filters, toggle] = useState(false),
     [slide, move] = useState(0),
     [week, shift] = useState(0);
+  const [custom, setCustom] = useState<string[]>([]);
   const [draft, setDraft] = useState<Recipe>();
   const currentAccount = useRef("");
   const [marked, mark] = useState<number[]>([]);
@@ -348,6 +450,8 @@ export default function Home() {
       const n = ++seq;
       lock(true);
       setDraft(undefined);
+      setCustom(loadCategories(u));
+      category("");
       forget();
       set(empty);
       show("");
@@ -423,6 +527,15 @@ export default function Home() {
     }
   }
   const { recipes, favorites, shopping, checked, plan, inbox } = s;
+  const names = [
+    ...new Set([...categories, ...custom, ...recipes.map((r) => r.category)]),
+  ];
+  function createCategory(name: string) {
+    const next = [...new Set([...loadCategories(uid), ...custom, name])];
+    localStorage.setItem(categoryKey(uid), JSON.stringify(next));
+    setCustom(next);
+    note("Kategorie „" + name + "“ erstellt");
+  }
   const selected = recipes.find((r) => r.id === active);
   function navigate(i: number) {
     go(i);
@@ -595,7 +708,11 @@ export default function Home() {
       const data = JSON.parse(await file.text());
       if (posts) return await addLinks(links(data));
       const rows = imported.parse(data);
+      const knownCategories = [...names];
       for (const r of rows) {
+        const known = matchCategory(knownCategories, r.category);
+        if (known) r.category = known;
+        else knownCategories.push(r.category);
         r.id = crypto.randomUUID();
         if (r.image.startsWith("data:")) {
           const blob = await (await fetch(r.image)).blob();
@@ -814,6 +931,15 @@ export default function Home() {
         )}
         {(page === 1 || page === 2) && (
           <>
+            {page === 1 && (
+              <CategoryCreator
+                names={names}
+                createCategory={(name) => {
+                  createCategory(name);
+                  toggle(true);
+                }}
+              />
+            )}
             {filters && (
               <div className="panel flex flex-wrap gap-3 mb-5">
                 <select
@@ -822,7 +948,7 @@ export default function Home() {
                   onChange={(e) => category(e.target.value)}
                 >
                   <option value="">Alle Kategorien</option>
-                  {choices(categories)}
+                  {choices(names)}
                 </select>
                 <select
                   aria-label="Dauer"
@@ -1081,6 +1207,12 @@ export default function Home() {
           {alert}
           {modal === "edit" && (
             <Editor
+              names={
+                draft && !selected
+                  ? [...new Set([...names, draft.category])]
+                  : names
+              }
+              createCategory={createCategory}
               draft={!selected && !!draft}
               recipe={selected ?? draft}
               url={url}
