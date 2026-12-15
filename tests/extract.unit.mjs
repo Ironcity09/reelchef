@@ -33,3 +33,12 @@ test("Nur direkte Instagram-Beiträge aus geteilten Links übernehmen", () => {
   assert.equal(sharedLink("https://instagram.com.example/p/ABC/"), "");
   assert.throws(() => parseResult("kein Rezept", ""));
 });
+test("Name aus Caption und Zutaten statt Social-Media-Einstieg", () => {
+  const draft = localRecipe(
+    "Wenn du wenig Zeit hast, probiere diese Mealprep Lasagne!\nRezept:\n300g Rahmspinat\n4x Lasagneblätter\n30min bei 200 Grad backen\nNährwerte pro Portion (hier zwei)\n437kcal",
+    "",
+  );
+  assert.equal(draft.title, "Lasagne mit Rahmspinat");
+  assert.equal(draft.serves, 2);
+  assert.match(draft.notes, /vorgeschlagen/);
+});
