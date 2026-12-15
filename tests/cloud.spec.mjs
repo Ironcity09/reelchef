@@ -109,3 +109,54 @@ test("Privates Konto mit simuliertem Supabase-Server", async ({ page }) => {
   await expect(page.locator(".hero")).toContainText("Garnelen");
   await expect(page.locator("main")).not.toContainText("Testgericht");
 });
+
+test("Diagnose ohne Login und sichere Anmeldefehler", async ({ page }) => {
+  let attempts = 0;
+  await page.route("https://reelchef-test.supabase.co/**", async (route) => {
+    const req = route.request();
+    expect(req.headers().apikey).toBe("sb_publishable_test");
+    if (new URL(req.url()).pathname === "/auth/v1/settings") {
+      expect(req.method()).toBe("GET");
+      expect(req.headers().authorization).toBeUndefined();
+      expect(req.postData()).toBeNull();
+      return route.fulfill({ json: { external: { email: true } } });
+    }
+    expect(req.url()).toContain("/auth/v1/token?grant_type=password");
+    expect(req.postDataJSON().password).toBe(" test ");
+    attempts++;
+    if (attempts === 1)
+      return route.fulfill({
+        status: 401,
+        json: { message: "Invalid API key" },
+      });
+    if (attempts === 2)
+      return route.fulfill({
+        status: 400,
+        headers: {
+          "Access-Control-Expose-Headers": "X-Supabase-Api-Version",
+          "X-Supabase-Api-Version": "2024-01-01",
+        },
+        json: { code: "invalid_credentials", message: "private details" },
+      });
+    return route.abort();
+  });
+  const click = (name) =>
+    page.getByRole("button", { name, exact: true }).click();
+  await page.goto("/");
+  await expect(page.locator(".hero")).toBeVisible();
+  await click("Konto");
+  await click("Verbindung prüfen");
+  await expect(page.getByText(/API-Key akzeptiert/)).toBeVisible();
+  expect(attempts).toBe(0);
+  await page.getByLabel("E-Mail").fill("probe@example.org");
+  await page.getByLabel("Passwort").fill(" test ");
+  for (const code of [
+    /invalid_api_key/,
+    /invalid_credentials/,
+    /network_error/,
+  ]) {
+    await click("Privat anmelden");
+    await expect(page.getByText(code)).toBeVisible();
+    await expect(page.getByText("private details")).toHaveCount(0);
+  }
+});

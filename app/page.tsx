@@ -50,7 +50,16 @@ import {
   type State,
   type Recipe,
 } from "./model";
-import { db, read, write, compress, forget } from "./storage";
+import { authMessage } from "./auth";
+import {
+  configError,
+  checkConnection,
+  db,
+  read,
+  write,
+  compress,
+  forget,
+} from "./storage";
 const pages = [
   "Übersicht",
   "Rezepte",
@@ -297,6 +306,7 @@ export default function Home() {
   const [s, set] = useState<State>(empty),
     [uid, user] = useState(""),
     [email, mail] = useState(""),
+    [loginInfo, setLoginInfo] = useState(""),
     [busy, lock] = useState(true),
     [msg, note] = useState(""),
     [dark, theme] = useState(false);
@@ -1229,14 +1239,16 @@ export default function Home() {
                   onSubmit={async (e) => {
                     e.preventDefault();
                     const f = new FormData(e.currentTarget);
+                    setLoginInfo("");
                     lock(true);
                     try {
                       const { error } = await db!.auth.signInWithPassword({
-                        email: String(f.get("email")),
+                        email: String(f.get("email")).trim(),
                         password: String(f.get("password")),
                       });
-                      if (error)
-                        note("Anmeldung fehlgeschlagen. Zugangsdaten prüfen.");
+                      if (error) setLoginInfo(authMessage(error));
+                    } catch (error) {
+                      setLoginInfo(authMessage(error));
                     } finally {
                       lock(false);
                     }
@@ -1260,13 +1272,28 @@ export default function Home() {
                       required
                     />
                   </label>
-                  <button className="primary">Privat anmelden</button>
+                  <button disabled={busy} className="primary">
+                    Privat anmelden
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={async () => {
+                      lock(true);
+                      setLoginInfo("Prüfe Supabase …");
+                      try {
+                        setLoginInfo(await checkConnection());
+                      } finally {
+                        lock(false);
+                      }
+                    }}
+                  >
+                    Verbindung prüfen
+                  </button>
+                  <p role="status">{loginInfo}</p>
                 </form>
               ) : (
-                <p>
-                  Private Anmeldung und Synchronisierung sind nach der
-                  Supabase-Einrichtung verfügbar.
-                </p>
+                <p>{configError} Der lokale Demo-Modus bleibt verfügbar.</p>
               )}
             </>
           )}
