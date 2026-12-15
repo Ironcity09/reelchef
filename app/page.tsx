@@ -1,4 +1,6 @@
 "use client";
+import dynamic from "next/dynamic";
+import { sharedLink } from "./extract";
 import Queue from "./queue";
 import {
   useEffect,
@@ -63,6 +65,7 @@ import {
   compress,
   forget,
 } from "./storage";
+const Quick = dynamic(() => import("./quick"), { ssr: false });
 const pages = [
   "Übersicht",
   "Rezepte",
@@ -291,6 +294,13 @@ function Editor({
           name="file"
         />
       </label>
+      {draft && recipe?.image && (
+        <img
+          className="rounded-xl max-h-52"
+          src={recipe.image}
+          alt="Rezeptbild-Vorschau"
+        />
+      )}
       {recipe?.image && (
         <label>
           <input type="checkbox" name="remove" /> Bild entfernen
@@ -425,6 +435,7 @@ export default function Home() {
     [slide, move] = useState(0),
     [week, shift] = useState(0);
   const [custom, setCustom] = useState<string[]>([]);
+  const [quickLink, setQuickLink] = useState("");
   const [draft, setDraft] = useState<Recipe>();
   const currentAccount = useRef("");
   const [marked, mark] = useState<number[]>([]);
@@ -481,6 +492,28 @@ export default function Home() {
       sub?.data.subscription.unsubscribe();
     };
   }, []);
+  useEffect(() => {
+    if (busy || modal) return;
+    function receive() {
+      const hash = location.hash;
+      const query = new URLSearchParams(location.search);
+      if (
+        !hash.startsWith("#import=") &&
+        !query.has("shared") &&
+        !query.has("text")
+      )
+        return;
+      const value = hash.startsWith("#import=")
+        ? new URLSearchParams(hash.slice(1)).get("import") || ""
+        : query.get("shared") || query.get("text") || "";
+      history.replaceState(history.state, "", location.pathname);
+      setQuickLink(sharedLink(value));
+      show("quick");
+    }
+    queueMicrotask(receive);
+    window.addEventListener("hashchange", receive);
+    return () => window.removeEventListener("hashchange", receive);
+  }, [busy, modal]);
   useEffect(() => {
     if (msg) {
       const t = setTimeout(() => note(""), 5500);
@@ -697,7 +730,7 @@ export default function Home() {
       ...inbox,
     ];
     if (next.length > 5000) throw Error("Maximal 5000 offene Beiträge.");
-    await save(
+    return save(
       { inbox: next },
       Math.max(0, next.length - inbox.length) + " neue Beiträge",
     );
@@ -843,6 +876,16 @@ export default function Home() {
         </header>
         {page === 0 ? (
           <>
+            <button
+              className="primary quick-start"
+              onClick={() => {
+                setQuickLink("");
+                show("quick");
+              }}
+            >
+              <Download />
+              Rezept importieren
+            </button>
             {hero && (
               <div className="hero">
                 {picture(hero)}
@@ -1203,9 +1246,28 @@ export default function Home() {
       </main>
       <nav className="bottom">{[0, 1, 2, 3, 4].map(nav)}</nav>
       {modal ? (
-        <Modal key={modal} close={() => show("")}>
+        <Modal
+          key={modal === "quickPreview" ? "quick" : modal}
+          close={() => show(modal === "quickPreview" ? "quick" : "")}
+        >
           {alert}
-          {modal === "edit" && (
+          {(modal === "quick" || modal === "quickPreview") && (
+            <div hidden={modal === "quickPreview"}>
+              <Quick
+                initial={quickLink}
+                open={(r) => {
+                  setDraft(r);
+                  id("");
+                  source(r.url);
+                  show("quickPreview");
+                }}
+                bookmark={async (link) => {
+                  if (await addLinks([link])) navigate(5);
+                }}
+              />
+            </div>
+          )}
+          {(modal === "edit" || modal === "quickPreview") && (
             <Editor
               names={
                 draft && !selected

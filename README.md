@@ -81,6 +81,35 @@ Mit **Konto → Verbindung prüfen** testest du den Zugang zu Supabase Auth ohne
 - **Einkaufsliste** erlaubt auch die direkte Rezeptauswahl. Gleiche Namen und Einheiten werden addiert, Groß- und Kleinschreibung wird ignoriert. Gramm und Kilogramm bleiben getrennt. Mengenänderungen setzen Einkaufs-Häkchen zurück, damit nichts übersehen wird. Die Einkaufshäkchen werden mitgespeichert.
 - Das Mondsymbol wechselt das Farbschema. Beim ersten Besuch gilt das Farbschema des Geräts.
 
+## Schnellimport ohne API-Schlüssel
+
+Auf der Startseite **Rezept importieren** wählen. Es ist kein Instagram-Link nötig.
+
+- **Screenshot** liest deutschen Text direkt im Browser. Am besten den Screenshot vorher auf einen gut lesbaren Rezepttext begrenzen. Weitere Screenshots hängen Text an. Mit **Als Rezeptbild übernehmen** kannst du das letzte Bild verschieben und zoomen. Nur der sichtbare Ausschnitt wird beim Speichern als Rezeptfoto übernommen. Prüfe, ob Namen oder private Informationen zu sehen sind.
+- **Zwischenablage** übernimmt nach deiner Freigabe eine kopierte Caption, einen direkten Instagram-Link oder eine kopierte ChatGPT-Rezeptantwort. Wenn das Gerät den Zugriff blockiert, den Text direkt ins Feld einfügen. Für die Erkennung sind ein Titel, eine Zutat pro Zeile (z. B. „200 g Mehl“) und die Überschrift „Zubereitung“ hilfreich.
+- **Instagram-Link** merkt das Original nach Bestätigung unter **Importe** vor. Der Beitrag wird nicht automatisch abgerufen.
+- **Video** öffnet eine lokale Datei. Bei einer Zutatenliste pausieren und **Standbild auslesen** wählen. Für weitere Texttafeln wiederholen. Die Funktion verarbeitet sichtbaren Text, keine Tonspur. MP4 und MOV müssen vom jeweiligen Browser abgespielt werden können. Bei Problemen einen Screenshot nutzen.
+
+Mit **Rezept prüfen** öffnest du den Editor. Die lokale Erkennung nutzt Textmuster und kann sich irren. Prüfe Mengen, Zeit, Portionen, Kategorie, Ernährungsform und ob die Nährwerte pro Portion gelten. Ersetze fehlende Mengen (?) durch echte Angaben. Über das Schließen der Vorschau gelangst du wieder zum Ausgangstext. Erst **Rezept speichern** speichert das Rezept und synchronisiert es bei angemeldetem Konto.
+
+Für unübersichtliche Texte gibt es **Mit ChatGPT ergänzen**. **Auftrag kopieren** wählen, **ChatGPT öffnen**, den Auftrag einfügen und ggf. eigene Bilder separat anhängen. Die gesamte Antwort kopieren und in ReelChef auf **Antwort aus Zwischenablage übernehmen** tippen. Du musst den JSON-Block nicht von Hand herausschneiden. Bei gesperrter Zwischenablage die Antwort ins Ersatzfeld einfügen. Die Datenschutzregeln, Dateiformate und Limits deines ChatGPT-Kontos gelten.
+
+### Auf dem iPhone über „Teilen“ vormerken
+
+Die Einrichtung ist einmalig in der App **Kurzbefehle** auf deinem iPhone nötig.
+
+1. Mit **+** einen Kurzbefehl „ReelChef“ anlegen. Unter **Details** die Option **Im Share-Sheet anzeigen** aktivieren. Als Eingabe **URLs** auswählen.
+2. Die Aktion **URL codieren** hinzufügen und die **Kurzbefehleingabe** als Wert wählen.
+3. Die Aktion **URL** hinzufügen. Als Anfang `https://reelchef-frgk.vercel.app/#import=` eingeben. Direkt nach dem Gleichheitszeichen die Ausgabe der vorherigen Aktion als Variable einsetzen.
+4. Zum Schluss die Aktion **URLs öffnen** hinzufügen und speichern.
+5. In Instagram **Teilen → Mehr → ReelChef** wählen. Die neue Seite öffnet sich je nach iOS-Version in Safari. Prüfe das angemeldete Konto und tippe auf **Für später vormerken**. Wenn Instagram kein Systemmenü anbietet, **Link kopieren** und in ReelChef **Zwischenablage** wählen.
+
+Die Kurzbefehlsadresse steht auch im Schnellimport unter **Vom iPhone teilen**. Browser mit Web Share Target können die installierte PWA direkt als Ziel für Links anbieten.
+
+### Technische Einrichtung
+
+Keine neue SQL-Migration und keine neuen Umgebungsvariablen erforderlich. Nach `npm ci` kopieren `npm run dev` und `npm run build` die Tesseract.js-Dateien und das deutsche Sprachmodell aus den npm-Paketen nach `public/ocr`. Verwende auch in Vercel `npm run build`. Beim ersten Erkennen lädt das Gerät einige MB von der eigenen App. Die Texterkennung benötigt weder einen externen OCR-Dienst noch Gemini. Der Schnellimport sendet Medien zur Erkennung an keinen Server.
+
 ## Instagram und JSON
 
 1. Für einen einzelnen Beitrag in Instagram **Teilen → Link kopieren** wählen. In ReelChef **Importe** öffnen (mobil das Pfeilsymbol oben), einfügen und **Link speichern** wählen.

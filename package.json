@@ -8,14 +8,19 @@
     "lint": "eslint app",
     "check": "tsc --noEmit",
     "test": "node --experimental-strip-types --test tests/*.unit.mjs",
-    "test:ui": "NEXT_PUBLIC_SUPABASE_URL=https://reelchef-test.supabase.co NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_test npm run build && playwright test"
+    "test:ui": "NEXT_PUBLIC_SUPABASE_URL=https://reelchef-test.supabase.co NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_test npm run build && playwright test",
+    "predev": "node scripts/ocr.mjs",
+    "prebuild": "node scripts/ocr.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",
+    "@tesseract.js-data/deu": "^1.0.0",
     "lucide-react": "^1.91.0",
     "next": "^16.5.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "react-easy-crop": "^6.2.5",
+    "tesseract.js": "^7.0.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {

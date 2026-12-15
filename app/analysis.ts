@@ -29,9 +29,12 @@ export const result = schema
 export type Analysis = z.infer<typeof result>;
 export function parseResult(raw: string, url: string) {
   try {
+    const start = raw.indexOf("{"),
+      end = raw.lastIndexOf("}");
+    const data = JSON.parse(raw.slice(start, end + 1));
     return result.parse({
-      ...JSON.parse(raw.trim().replace(/^```(?:json)?\s*|\s*```$/gi, "")),
-      url: instagram(url),
+      ...data,
+      url: url ? instagram(url) : data.url ? instagram(data.url) : "",
     });
   } catch {
     throw Error(
