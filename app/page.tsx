@@ -1,5 +1,6 @@
 "use client";
 import dynamic from "next/dynamic";
+import { shortcutImport, shortcutPrefix } from "./shortcut";
 import { sharedLink } from "./extract";
 import Queue from "./queue";
 import {
@@ -435,7 +436,17 @@ export default function Home() {
     [slide, move] = useState(0),
     [week, shift] = useState(0);
   const [custom, setCustom] = useState<string[]>([]);
-  const [quickLink, setQuickLink] = useState("");
+  const [quickInput, setQuickInput] = useState({
+    url: "",
+    text: "",
+    error: "",
+  });
+  function previewQuick(r: Recipe) {
+    setDraft(r);
+    id("");
+    source(r.url);
+    show("quickPreview");
+  }
   const [draft, setDraft] = useState<Recipe>();
   const currentAccount = useRef("");
   const [marked, mark] = useState<number[]>([]);
@@ -461,6 +472,7 @@ export default function Home() {
       const n = ++seq;
       lock(true);
       setDraft(undefined);
+      setQuickInput({ url: "", text: "", error: "" });
       setCustom(loadCategories(u));
       category("");
       forget();
@@ -496,6 +508,22 @@ export default function Home() {
     if (busy || modal) return;
     function receive() {
       const hash = location.hash;
+      if (hash.startsWith(shortcutPrefix)) {
+        history.replaceState(
+          history.state,
+          "",
+          location.pathname + location.search,
+        );
+        const result = shortcutImport(hash);
+        setQuickInput({
+          url: result.url,
+          text: result.text,
+          error: result.error,
+        });
+        if ("draft" in result && result.draft) previewQuick(result.draft);
+        else show("quick");
+        return;
+      }
       const query = new URLSearchParams(location.search);
       if (
         !hash.startsWith("#import=") &&
@@ -507,7 +535,7 @@ export default function Home() {
         ? new URLSearchParams(hash.slice(1)).get("import") || ""
         : query.get("shared") || query.get("text") || "";
       history.replaceState(history.state, "", location.pathname);
-      setQuickLink(sharedLink(value));
+      setQuickInput({ url: sharedLink(value), text: "", error: "" });
       show("quick");
     }
     queueMicrotask(receive);
@@ -879,7 +907,7 @@ export default function Home() {
             <button
               className="primary quick-start"
               onClick={() => {
-                setQuickLink("");
+                setQuickInput({ url: "", text: "", error: "" });
                 show("quick");
               }}
             >
@@ -1254,13 +1282,8 @@ export default function Home() {
           {(modal === "quick" || modal === "quickPreview") && (
             <div hidden={modal === "quickPreview"}>
               <Quick
-                initial={quickLink}
-                open={(r) => {
-                  setDraft(r);
-                  id("");
-                  source(r.url);
-                  show("quickPreview");
-                }}
+                initial={quickInput}
+                open={previewQuick}
                 bookmark={async (link) => {
                   if (await addLinks([link])) navigate(5);
                 }}

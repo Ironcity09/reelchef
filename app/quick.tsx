@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { shortcutPrefix, shortcutPrompt } from "./shortcut";
 import Cropper, { type Area } from "react-easy-crop";
 import {
   ImagePlus,
@@ -43,13 +44,13 @@ export default function Quick({
   open,
   bookmark,
 }: {
-  initial: string;
+  initial: { url: string; text: string; error: string };
   open: (r: Recipe) => void;
   bookmark: (url: string) => Promise<void>;
 }) {
-  const [text, setText] = useState(""),
-    [url, setUrl] = useState(initial),
-    [showLink, link] = useState(!!initial);
+  const [text, setText] = useState(initial.text),
+    [url, setUrl] = useState(initial.url),
+    [showLink, link] = useState(!!initial.url);
   const [picture, image] = useState(""),
     [clip, video] = useState(""),
     [include, setInclude] = useState(false);
@@ -57,7 +58,7 @@ export default function Quick({
     [zoom, scale] = useState(1),
     [area, select] = useState<Area>();
   const [busy, progress] = useState(""),
-    [error, warn] = useState(""),
+    [error, warn] = useState(initial.error),
     [message, tell] = useState("");
   const [manual, showManual] = useState(false),
     [raw, response] = useState("");
@@ -548,6 +549,54 @@ export default function Quick({
           <button disabled={!raw.trim()} onClick={() => prepare(raw)}>
             Antwort prüfen
           </button>
+        </details>
+        <details>
+          <summary>iPhone-Aktionstaste einrichten</summary>
+          <p>
+            Erstelle in „Kurzbefehle“ den Kurzbefehl „ReelChef Rezept“. Füge
+            diese Aktionen der Reihe nach hinzu.
+          </p>
+          <ol className="list-decimal pl-5 space-y-3">
+            <li>„Bildschirmfoto aufnehmen“</li>
+            <li>„Text aus Bild extrahieren“ mit dem Bildschirmfoto</li>
+            <li>„URL codieren“ mit dem erkannten Text</li>
+            <li>
+              „URL“ mit dem folgenden Anfang. Setze direkt hinter das
+              Gleichheitszeichen die Variable mit dem codierten Text.
+            </li>
+          </ol>
+          <input
+            aria-label="Adresse für die Aktionstaste"
+            readOnly
+            value={location.origin + "/" + shortcutPrefix}
+            onFocus={(e) => e.target.select()}
+          />
+          <p>5. „URLs öffnen“ mit der URL aus Schritt 4.</p>
+          <p>
+            Unter Einstellungen → Aktionstaste → Kurzbefehl „ReelChef Rezept“
+            auswählen. Öffne den Rezeptkommentar und halte die Aktionstaste
+            gedrückt.
+          </p>
+          <p>
+            Nur sichtbarer Text wird übergeben. Blende private Nachrichten aus.
+            Die Adresse kann kurz im Browserverlauf erscheinen. Prüfe vor dem
+            Speichern das Konto und alle Angaben.
+          </p>
+          <details>
+            <summary>Optional mit Apple Intelligence</summary>
+            <p>
+              Füge nach Schritt 2 „Modell verwenden“ ein. Wähle das Modell auf
+              dem Gerät. Füge den folgenden Auftrag ein und hänge die Variable
+              mit dem erkannten Text an. Codiere in Schritt 3 die Modellantwort.
+            </p>
+            <textarea
+              aria-label="Auftrag für Apple Intelligence"
+              readOnly
+              rows={5}
+              value={shortcutPrompt}
+              onFocus={(e) => e.target.select()}
+            />
+          </details>
         </details>
         <details>
           <summary>Vom iPhone teilen</summary>

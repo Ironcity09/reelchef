@@ -100,6 +100,24 @@ Mit **Rezept prüfen** öffnest du den Editor. Die lokale Erkennung nutzt Textmu
 
 Für unübersichtliche Texte gibt es **Mit ChatGPT ergänzen**. **Auftrag kopieren** wählen, **ChatGPT öffnen**, den Auftrag einfügen und ggf. eigene Bilder separat anhängen. Die gesamte Antwort kopieren und in ReelChef auf **Antwort aus Zwischenablage übernehmen** tippen. Du musst den JSON-Block nicht von Hand herausschneiden. Bei gesperrter Zwischenablage die Antwort ins Ersatzfeld einfügen. Die Datenschutzregeln, Dateiformate und Limits deines ChatGPT-Kontos gelten.
 
+### iPhone 16 mit iOS 27 – Rezept per Aktionstaste übernehmen
+
+Mit diesem Kurzbefehl übergibst du den sichtbaren Rezepttext direkt an die Vorschau. Die Einrichtung erfolgt einmalig auf dem iPhone. Es sind kein kostenpflichtiger KI-Zugang und keine zusätzlichen Servereinstellungen nötig. Die Bezeichnungen der Aktionen können je nach iOS-Version leicht abweichen.
+
+1. Öffne **Kurzbefehle**, tippe auf **+** und nenne den Kurzbefehl **ReelChef Rezept**.
+2. Suche die Aktion **Bildschirmfoto aufnehmen** und füge sie hinzu. Du brauchst keine zusätzliche Aktion zum Speichern des Bildes in Fotos.
+3. Füge **Text aus Bild extrahieren** hinzu. Tippe auf das Eingabefeld und wähle das Bildschirmfoto aus dem vorherigen Schritt.
+4. Füge **URL codieren** hinzu. Wähle **Codieren** und verwende den extrahierten Text als Eingabe. Codiere ihn genau einmal.
+5. Füge die Aktion **URL** hinzu. Trage zuerst nur `https://reelchef-frgk.vercel.app/#rezept=` ein. Tippe direkt hinter das Gleichheitszeichen und setze über **Variable auswählen** das Ergebnis von **URL codieren** ein. Es darf kein Leerzeichen dazwischen stehen. Die Variable erscheint als farbiger Baustein.
+6. Füge **URLs öffnen** hinzu und wähle die fertige URL aus Schritt 5. Speichere den Kurzbefehl.
+7. Öffne **Einstellungen → Aktionstaste**. Wische zu **Kurzbefehl**, tippe auf die Auswahl und wähle **ReelChef Rezept**.
+
+**Ausprobieren** – Öffne in Instagram den Kommentar und klappe den Rezepttext vollständig auf. Halte die Aktionstaste gedrückt. Erlaube bei Bedarf den Zugriff und das Öffnen der Seite. ReelChef zeigt die Vorschau, sobald Zutaten mit Mengen oder Schritte erkannt wurden. Prüfe Titel, Mengen, Zeiten, Nährwerte und das aktive Konto. Erst **Rezept speichern** übernimmt das Rezept. Fehlen Angaben, kannst du die Vorschau schließen und den erkannten Text im Schnellimport ergänzen. Bei langen Kommentaren kannst du weitere Screenshots hinzufügen.
+
+**Optional mit Apple Intelligence** – Wenn die Aktion **Modell verwenden** mit einem Modell auf dem Gerät verfügbar ist, füge sie nach der Texterkennung ein. Wähle die lokale Verarbeitung und als Ausgabe Text. Kopiere die Vorlage unter **Rezept importieren → iPhone-Aktionstaste einrichten → Optional mit Apple Intelligence** und hänge den extrahierten Text als Variable an. Wähle in **URL codieren** jetzt die Modellantwort als Eingabe. Bei unerwünschten Ergänzungen kannst du die Modellaktion wieder weglassen.
+
+**Privatsphäre und Grenzen** – Blende private Nachrichten und Benachrichtigungen vorher aus. Der Kurzbefehl übergibt den sichtbaren Text im Adressfragment nach dem Rautezeichen. Dieses Fragment wird bei der HTTP-Anfrage nicht an den Server geschickt. ReelChef entfernt es nach dem Einlesen. Die Adresse kann dennoch im Browser oder im Kurzbefehl auftauchen. Das Bild selbst wird nicht mitgegeben. Beim Speichern mit angemeldetem Konto synchronisiert sich das Rezept wie gewohnt. Safari und die installierte Web-App können getrennte Anmeldungen haben. Ein Link allein gibt keinen Zugriff auf Kommentare.
+
 ### Auf dem iPhone über „Teilen“ vormerken
 
 Die Einrichtung ist einmalig in der App **Kurzbefehle** auf deinem iPhone nötig.
