@@ -46,7 +46,7 @@ export function localRecipe(text: string, url: string): Recipe {
       steps.push(line.replace(/^(?:schritt\s*)?\d+[.)]\s+/i, ""));
       continue;
     }
-    if (/\d+\s*(min\b|minuten|portionen|personen|°)/i.test(line)) {
+    if (/\d+\s*(min\b|minuten|portion(?:en)?|personen?|°)/i.test(line)) {
       rest.push(line);
       continue;
     }
@@ -104,7 +104,7 @@ export function localRecipe(text: string, url: string): Recipe {
     title = title.slice(0, 120);
   }
   const serves = Number(
-    text.match(/(\d{1,2})\s*(?:portionen?|personen?)\b/i)?.[1] ??
+    text.match(/(\d{1,2})\s*(?:portion(?:en)?|personen?)\b/i)?.[1] ??
       (/pro portion.{0,15}hier zwei/i.test(text) ? 2 : 0),
   );
   const times = [...text.matchAll(/(\d+)\s*min(?:uten?)?\b/gi)].map((m) =>

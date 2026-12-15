@@ -42,3 +42,13 @@ test("Name aus Caption und Zutaten statt Social-Media-Einstieg", () => {
   assert.equal(draft.serves, 2);
   assert.match(draft.notes, /vorgeschlagen/);
 });
+test("Eine Portion ist keine Zutat", () => {
+  const draft = localRecipe(
+    "Toast\n1 Portion\n5 Minuten\n2 Scheiben Brot\nBrot rösten.",
+    "",
+  );
+  assert.equal(draft.serves, 1);
+  assert.deepEqual(draft.ingredients, [
+    { name: "Brot", amount: 2, unit: "Scheiben" },
+  ]);
+});
