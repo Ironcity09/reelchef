@@ -83,7 +83,13 @@ Mit **Konto → Verbindung prüfen** testest du den Zugang zu Supabase Auth ohne
 
 ## Schnellimport ohne API-Schlüssel
 
-Auf der Startseite **Rezept importieren** wählen. Es ist kein Instagram-Link nötig.
+Auf der Startseite **Rezept importieren → Video & Screenshots erkennen** wählen. In der Fotomediathek ein gespeichertes Reel und am besten einen Screenshot der aufgeklappten Rezeptbeschreibung gemeinsam markieren. Bis zu vier Screenshots mit je höchstens 20 MB sind möglich. Es geht auch mit Screenshots allein. Halte die App während der Erkennung im Vordergrund.
+
+ReelChef liest den Text auf dem Gerät, prüft bis zu zehn gleichmäßig verteilte Videobilder und öffnet bei erkannten Zutaten oder Schritten die Rezeptvorschau. Fehlt ein klarer Titel, schlägt es aus Text und Zutaten einen Namen vor. Prüfe das automatisch ausgewählte Videobild vor dem Speichern und entferne es bei Bedarf. Im angemeldeten Konto wird das gespeicherte Rezept einschließlich Rezeptfoto synchronisiert.
+
+Die lokale Erkennung nutzt sichtbaren Text. Sehr kurze Einblendungen, rein gesprochene Angaben und Zutaten ohne Beschriftung können fehlen. Fehlende Mengen bleiben offen. Bei Bedarf die Vorschau schließen und weitere Texttafeln oder eine Caption ergänzen. Kein Instagram-Link, ChatGPT-Konto oder kostenpflichtiger Tarif erforderlich.
+
+### Weitere Eingabemöglichkeiten
 
 - **Screenshot** liest deutschen Text direkt im Browser. Am besten den Screenshot vorher auf einen gut lesbaren Rezepttext begrenzen. Weitere Screenshots hängen Text an. Mit **Als Rezeptbild übernehmen** kannst du das letzte Bild verschieben und zoomen. Nur der sichtbare Ausschnitt wird beim Speichern als Rezeptfoto übernommen. Prüfe, ob Namen oder private Informationen zu sehen sind.
 - **Zwischenablage** übernimmt nach deiner Freigabe eine kopierte Caption, einen direkten Instagram-Link oder eine kopierte ChatGPT-Rezeptantwort. Wenn das Gerät den Zugriff blockiert, den Text direkt ins Feld einfügen. Für die Erkennung sind ein Titel, eine Zutat pro Zeile (z. B. „200 g Mehl“) und die Überschrift „Zubereitung“ hilfreich.

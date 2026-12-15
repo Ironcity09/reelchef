@@ -851,3 +851,21 @@ dialog h2 {
   margin: 10px 0;
   z-index: 2;
 }
+.quick label.auto-import:not(.row, .search) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  background: #26593f;
+  color: white;
+  cursor: pointer;
+  position: relative;
+  border-radius: 16px;
+  min-height: 54px;
+  padding: 12px;
+  text-align: center;
+}
+.auto-import:focus-within {
+  outline: 2px solid var(--green);
+  outline-offset: 3px;
+}

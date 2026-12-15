@@ -1,5 +1,5 @@
-export async function readScreenshot(
-  source: string,
+export async function withOCR(
+  run: (read: (source: string) => Promise<string>) => Promise<string>,
   progress: (value: string) => void,
   signal: AbortSignal,
 ) {
@@ -28,7 +28,13 @@ export async function readScreenshot(
       .then(async (worker) => {
         if (cancelled) return worker.terminate();
         stop = () => void worker.terminate();
-        resolve((await worker.recognize(source)).data.text.trim());
+        resolve(
+          await run(async (source) => {
+            signal.throwIfAborted();
+            const { data } = await worker.recognize(source);
+            return data.text.trim();
+          }),
+        );
       })
       .catch(fail);
   });
@@ -39,4 +45,12 @@ export async function readScreenshot(
     clearTimeout(timeout);
     stop();
   }
+}
+
+export function readScreenshot(
+  source: string,
+  progress: (value: string) => void,
+  signal: AbortSignal,
+) {
+  return withOCR((read) => read(source), progress, signal);
 }

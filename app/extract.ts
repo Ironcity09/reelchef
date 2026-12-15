@@ -32,13 +32,16 @@ export function localRecipe(text: string, url: string): Recipe {
       section = "end";
       continue;
     }
-    if (section === "end") continue;
+    if (/^\d+(?:[.,]\d+)?\s*(?:kg|g|ml|l|el|tl|x|stück)\s+/i.test(line))
+      section = "ingredients";
+
     if (
       /^(?:schritt\s*)?\d+[.)]\s+|\b(backen|kochen|vermischen|verrühren|braten|garen|rösten|vorheizen)\b/i.test(
         line,
       )
     )
       section = "steps";
+    if (section === "end") continue;
     if (section === "steps") {
       steps.push(line.replace(/^(?:schritt\s*)?\d+[.)]\s+/i, ""));
       continue;
@@ -70,8 +73,39 @@ export function localRecipe(text: string, url: string): Recipe {
       title = line;
     else rest.push(line);
   }
+  const first = ingredients
+    .filter((i) => i.amount > 0)
+    .map((i) => i.name.replace(/\s*\(.*?\)/g, "").trim());
+  const suggest =
+    !title ||
+    /^(wenn |hier |heute |das |ihr |du |so |ich |für |rezept:)|[!?]|.{61}/i.test(
+      title,
+    );
+  if (suggest) {
+    const dish = text.match(
+      /\b[\p{L}-]*(?:lasagne|auflauf|suppe|eintopf|kuchen|salat|pasta|pfanne|pudding|waffeln|porridge|curry|pizza)\b/iu,
+    )?.[0];
+    const main = first.find((n) => !/^(wasser|salz|öl|pfeffer)$/i.test(n));
+    if (dish)
+      title =
+        dish.charAt(0).toUpperCase() +
+        dish.slice(1) +
+        (main && !dish.toLowerCase().includes(main.toLowerCase())
+          ? " mit " + main
+          : "");
+    else if (main)
+      title = [
+        main,
+        first.find((n) => n !== main && !/^(wasser|salz|öl|pfeffer)$/i.test(n)),
+      ]
+        .filter(Boolean)
+        .join(" mit ");
+    else title = "";
+    title = title.slice(0, 120);
+  }
   const serves = Number(
-    text.match(/(\d{1,2})\s*(?:portionen?|personen?)\b/i)?.[1] ?? 0,
+    text.match(/(\d{1,2})\s*(?:portionen?|personen?)\b/i)?.[1] ??
+      (/pro portion.{0,15}hier zwei/i.test(text) ? 2 : 0),
   );
   const times = [...text.matchAll(/(\d+)\s*min(?:uten?)?\b/gi)].map((m) =>
     Number(m[1]),
@@ -107,7 +141,8 @@ export function localRecipe(text: string, url: string): Recipe {
   return {
     id: crypto.randomUUID(),
     title,
-    description: "",
+    description:
+      first.length > 1 ? "Mit " + first.slice(0, 3).join(", ") + "." : "",
     category,
     diet: /\bvegan\b/i.test(text)
       ? "Vegan"
@@ -123,9 +158,33 @@ export function localRecipe(text: string, url: string): Recipe {
     steps,
     notes: [
       "Automatisch erkannt. Bitte Mengen, Gesamtzeit, Ernährungsform und Nährwertbezug prüfen.",
+      ...(suggest ? ["Rezeptname aus dem Text vorgeschlagen."] : []),
       ...rest,
     ]
       .join("\n")
       .slice(0, 3000),
   };
+}
+
+// Keep the screenshot as the primary source. Repeated captions in the
+// video must not multiply ingredient quantities or preparation steps.
+export function mergeCaptions(primary: string, frames: string[]) {
+  const seen = new Set<string>();
+  const rows: string[] = [];
+  for (const [index, block] of [primary, ...frames].entries()) {
+    for (const raw of block.split(/\r?\n/)) {
+      const line = raw.trim().replace(/^[•·●*–-]\s*/, "");
+      const key = line.toLowerCase().replace(/[^\p{L}\d,]/gu, "");
+      if (key.length < 2 || seen.has(key)) continue;
+      if (
+        index &&
+        (!/\p{L}{3}/u.test(line) ||
+          /https?:|@|instagram|folgen|kommentieren/i.test(line))
+      )
+        continue;
+      seen.add(key);
+      rows.push(line);
+    }
+  }
+  return rows.join("\n");
 }

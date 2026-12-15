@@ -128,3 +128,58 @@ test("MP4-Standbild lokal lesen", async ({ page }) => {
     timeout: 20000,
   });
 });
+test("Video und Screenshot direkt zur Vorschau, ohne externen Dienst", async ({
+  page,
+}) => {
+  const requests = [];
+  page.on("request", (r) => {
+    if (
+      r.method() === "POST" ||
+      new URL(r.url()).origin !== "http://localhost:3111"
+    )
+      requests.push(r.url());
+  });
+  await page.goto("/");
+  await click(page, "Rezept importieren");
+  const png = await page.evaluate(() => {
+    const c = document.createElement("canvas");
+    c.width = 820;
+    c.height = 380;
+    const ctx = c.getContext("2d");
+    ctx.fillStyle = "white";
+    ctx.fillRect(0, 0, 820, 380);
+    ctx.fillStyle = "black";
+    ctx.font = "38px Arial";
+    [
+      "Kartoffelsuppe",
+      "2 Portionen",
+      "20 Minuten",
+      "500 ml Wasser",
+      "Kartoffeln kochen.",
+    ].forEach((line, i) => ctx.fillText(line, 40, 60 + i * 60));
+    return c.toDataURL().split(",")[1];
+  });
+  const { readFile } = await import("node:fs/promises");
+  await page.getByLabel("Video & Screenshots erkennen").setInputFiles([
+    {
+      name: "reel.mp4",
+      mimeType: "video/mp4",
+      buffer: await readFile("tests/fixtures/recipe.mp4"),
+    },
+    {
+      name: "caption.png",
+      mimeType: "image/png",
+      buffer: Buffer.from(png, "base64"),
+    },
+  ]);
+  await expect(page.getByText("Rezeptvorschau")).toBeVisible({
+    timeout: 20000,
+  });
+  await expect(page.locator("[name=title]")).toHaveValue("Kartoffelsuppe");
+  await expect(page.locator("[name=ingredients]")).toHaveValue(
+    "500 ml Wasser\n300 g Kartoffeln",
+  );
+  await expect(page.locator("[name=serves]")).toHaveValue("2");
+  await expect(page.getByAltText("Rezeptbild-Vorschau")).toBeVisible();
+  expect(requests).toEqual([]);
+});

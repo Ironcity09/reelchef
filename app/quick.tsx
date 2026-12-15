@@ -9,9 +9,10 @@ import {
   ArrowUpRight,
 } from "lucide-react";
 import { instagram, type Recipe } from "./model";
-import { localRecipe, sharedLink } from "./extract";
+import { localRecipe, sharedLink, mergeCaptions } from "./extract";
 import { hasText, parseResult, preview, prompt } from "./analysis";
-import { readScreenshot } from "./ocr";
+import { scanVideo } from "./frames";
+import { readScreenshot, withOCR } from "./ocr";
 
 function snapshot(source: HTMLVideoElement | HTMLImageElement, area?: Area) {
   const video = source instanceof HTMLVideoElement;
@@ -77,6 +78,120 @@ export default function Quick({
   );
   const source = url.trim() ? sharedLink(url) : "";
   const task = prompt(source, text);
+  const selectedVideo = useRef<File | null>(null);
+  async function automatic(files: File[]) {
+    const clips = files.filter(
+      (f) => f.type.startsWith("video/") || /\.(mp4|mov)$/i.test(f.name),
+    );
+    const photos = files.filter((f) => !clips.includes(f));
+    if (!files.length) return;
+    if (
+      clips.length > 1 ||
+      photos.length > 4 ||
+      photos.some((f) => f.size > 20000000)
+    )
+      return warn(
+        "Bitte ein Video und bis zu vier Screenshots mit je höchstens 20 MB auswählen.",
+      );
+    if (url.trim() && !source)
+      return warn("Bitte zuerst den Instagram-Link prüfen.");
+    const abort = new AbortController();
+    controller.current = abort;
+    const { signal } = abort;
+    warn("");
+    tell("");
+    progress("Texterkennung starten …");
+    const screenshots = [text],
+      frames: string[] = [],
+      problems: string[] = [];
+    let label = "",
+      cover = "",
+      bestScore = Infinity;
+    const clipFile = clips[0];
+    if (clipFile && selectedVideo.current !== clipFile) {
+      selectedVideo.current = clipFile;
+      video(URL.createObjectURL(clipFile));
+    }
+    player.current?.pause();
+    try {
+      const combined = await withOCR(
+        async (read) => {
+          for (const [i, file] of photos.entries()) {
+            label = "Screenshot " + (i + 1) + " von " + photos.length;
+            const src = URL.createObjectURL(file);
+            try {
+              const data = snapshot(await loadImage(src));
+              image(data);
+              setInclude(false);
+              select(undefined);
+              move({ x: 0, y: 0 });
+              scale(1);
+              screenshots.push(await read(data));
+            } catch {
+              signal.throwIfAborted();
+              problems.push("Screenshot " + (i + 1) + " nicht lesbar.");
+            } finally {
+              URL.revokeObjectURL(src);
+            }
+          }
+          if (clipFile) {
+            try {
+              await scanVideo(clipFile, signal, async (data, index, count) => {
+                label = "Videobild " + index + " von " + count;
+                progress(label);
+                const caption = await read(data);
+                frames.push(caption);
+                const score =
+                  caption.length + Math.abs(index / count - 0.8) * 10;
+                if (score < bestScore) {
+                  cover = data;
+                  bestScore = score;
+                }
+              });
+            } catch {
+              signal.throwIfAborted();
+              problems.push("Video nur teilweise oder gar nicht lesbar.");
+            }
+          }
+          return mergeCaptions(screenshots.join("\n"), frames);
+        },
+        (v) => {
+          if (!signal.aborted) progress(label + " · " + v);
+        },
+        signal,
+      );
+      if (signal.aborted) return;
+      setText(combined);
+      const r = localRecipe(combined, source || sharedLink(combined));
+      if (!r.ingredients.length && !r.steps.length)
+        return warn(
+          [
+            ...problems,
+            "Keine Mengen oder Schritte erkannt. Bitte einen Screenshot der Rezeptbeschreibung ergänzen.",
+          ].join(" "),
+        );
+      r.notes = [...problems, r.notes].join("\n").slice(0, 3000);
+      if (include && picture && area)
+        r.image = snapshot(await loadImage(picture), area);
+      else if (cover) {
+        const img = await loadImage(cover);
+        r.image = snapshot(img, {
+          x: 0,
+          y: 0,
+          width: img.width,
+          height: img.height,
+        });
+      }
+      if (!signal.aborted) open(r);
+    } catch {
+      if (!signal.aborted)
+        warn(
+          "Erkennung nicht abgeschlossen. Bitte mit einem einzelnen Screenshot versuchen.",
+        );
+    } finally {
+      if (!signal.aborted) progress("");
+    }
+  }
   async function recognize(src: string) {
     image(src);
     setInclude(false);
@@ -115,7 +230,6 @@ export default function Quick({
     try {
       if (file.size > 20000000) throw Error();
       const img = await loadImage(src);
-      video("");
       await recognize(snapshot(img));
     } catch {
       warn("Bild nicht lesbar. Bitte JPEG, PNG oder WebP bis 20 MB auswählen.");
@@ -186,6 +300,25 @@ export default function Quick({
         optional.
       </p>
       <fieldset disabled={!!busy}>
+        <label className="auto-import">
+          <Film /> Video &amp; Screenshots erkennen
+          <input
+            type="file"
+            className="sr-only"
+            multiple
+            accept="image/*,video/mp4,video/quicktime,.mov"
+            onChange={(e) => {
+              const files = Array.from(e.target.files ?? []);
+              e.target.value = "";
+              void automatic(files);
+            }}
+          />
+        </label>
+        <p>
+          Wähle ein Reel und bis zu vier Screenshots zusammen aus. ReelChef
+          prüft eingeblendeten Text und schlägt ein Bild aus dem Video vor. Ton
+          wird nicht ausgewertet.
+        </p>
         <div className="quick-actions">
           <label>
             <ImagePlus />
@@ -220,9 +353,8 @@ export default function Quick({
                 const f = e.target.files?.[0];
                 e.target.value = "";
                 if (f) {
+                  selectedVideo.current = f;
                   video(URL.createObjectURL(f));
-                  image("");
-                  setInclude(false);
                   warn("");
                 }
               }}
@@ -260,6 +392,15 @@ export default function Quick({
         )}
         {clip && (
           <>
+            <button
+              className="primary"
+              onClick={() => {
+                if (selectedVideo.current)
+                  void automatic([selectedVideo.current]);
+              }}
+            >
+              Video automatisch auslesen
+            </button>
             <video
               ref={player}
               src={clip}
