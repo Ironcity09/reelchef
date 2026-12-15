@@ -14,6 +14,7 @@ test("Privates Konto mit simuliertem Supabase-Server", async ({ page }) => {
   await page.route("https://reelchef-test.supabase.co/**", async (route) => {
     const req = route.request(),
       path = new URL(req.url()).pathname;
+    if (path.includes("reelchef-temp")) return route.fulfill({ json: [] });
     if (path === "/auth/v1/token")
       return route.fulfill({
         json: {
@@ -67,6 +68,42 @@ test("Privates Konto mit simuliertem Supabase-Server", async ({ page }) => {
   expect(stored).toBe(true);
   expect(data.recipes[0].image.startsWith(user.id + "/")).toBe(true);
   await click("Schließen");
+  data = {
+    ...data,
+    version: data.version + 1,
+    inbox: [
+      "https://www.instagram.com/reel/AnderesGeraet/",
+      "https://www.instagram.com/reel/Zwei/",
+    ],
+  };
+  await page.evaluate(() =>
+    document.dispatchEvent(new Event("visibilitychange")),
+  );
+  await click("Importe");
+  await expect(page.getByText("AnderesGeraet", { exact: true })).toBeVisible();
+  let attempts = 0;
+  await page.route("**/api/analyze", (route) => {
+    if (route.request().method() === "GET")
+      return route.fulfill({ json: { cap: 5 } });
+    attempts++;
+    return route.fulfill({
+      status: 429,
+      json: { message: "Tageslimit erreicht." },
+    });
+  });
+  await page.getByLabel("KI-Anbieter").selectOption("api");
+  for (const name of ["AnderesGeraet", "Zwei"]) {
+    const job = page.locator(".queue .panel").filter({ hasText: name });
+    await job.locator("summary").first().click();
+    await job.getByLabel(/Beschreibung/).fill("2 Eier kochen");
+    await job.getByLabel(/Auswählen/).check();
+  }
+  const batch = page.getByRole("button", { name: "Auswahl analysieren (2)" });
+  await expect(batch).toBeDisabled();
+  await page.getByLabel(/Ich bin volljährig/).check();
+  await batch.click();
+  await expect(page.getByText(/Verarbeitung gestoppt/)).toBeVisible();
+  expect(attempts).toBe(1);
   await click("Konto");
   await click("Abmelden");
   await expect(page.locator(".hero")).toContainText("Garnelen");

@@ -82,8 +82,41 @@ Für die folgenden Schritte brauchst du keinen lokalen Programmcode und kein Ter
 2. Für gespeicherte Beiträge in der Instagram-Kontenübersicht unter **Deine Informationen und Berechtigungen → Deine Informationen exportieren** einen Export auf das Gerät anfordern. Instagram-Profil wählen, möglichst nur **Gespeichert** auswählen, Zeitraum festlegen und als Format **JSON** einstellen.
 3. Nach dem Download die ZIP-Datei entpacken. Suche nach `saved_posts.json` oder einer ähnlichen JSON-Datei im Ordner der gespeicherten Beiträge. Unter **Instagram-Export** diese Datei auswählen. Die Datei wird im Browser geprüft. Aus ihr werden nur unterstützte Beitragslinks übernommen. Keine vollständigen Kontoarchive hochladen.
 4. ReelChef erkennt direkte HTTPS-Adressen auf Instagram mit `/reel/`, `/reels/`, `/p/` oder `/tv/`. Trackingparameter werden entfernt und doppelte URLs übersprungen. Für Kurzlinks zuerst den Originalbeitrag öffnen und dessen direkte Adresse kopieren. Bis zu 5000 offene Beiträge sind möglich.
-5. Unter **Offene Beiträge** das Original öffnen und über **Rezept ergänzen** die Daten selbst eintragen. Nach dem Speichern mit derselben URL verschwindet der offene Eintrag. Es findet weder Scraping noch eine Analyse von Videos statt. Die Schnittstelle `RecipeRecognizer` in [app/model.ts](app/model.ts) ist für eine spätere autorisierte Erkennung vorgesehen.
+5. Unter **Offene Beiträge** das Original öffnen und über **Rezept ergänzen** die Daten selbst eintragen. Nach dem Speichern mit derselben URL verschwindet der offene Eintrag.
 6. **Rezepte exportieren** erzeugt eine JSON-Liste mit allen Rezeptfeldern, persönlichen Fotos als JPEG-Daten und lokalen Bildpfaden für die enthaltenen Demo-Fotos. Favoriten, Wochenplan, Einkaufshäkchen und offene Links gehören nicht zur Rezeptdatei. Importierte Rezepte erhalten neue IDs. Wiederholter Import erzeugt Kopien. Für eigene Dateien am besten eine exportierte Datei als Vorlage verwenden. Der Import akzeptiert bis zu 500 Rezepte und 25 MB je Datei. Größere Sammlungen vor dem Wiederimport in kleinere JSON-Listen aufteilen.
+
+## Rezept aus einem Beitrag erkennen
+
+**Für private Nutzung genügt der manuelle Modus.** Ein bestehendes ReelChef braucht dafür weder neue Variablen noch SQL. Anmeldung, Synchronisierung und die beiden bisherigen Supabase-Variablen bleiben unverändert. Führe bei einem vorhandenen Projekt `schema.sql` nicht erneut aus.
+
+1. Öffne **Importe**. Speichere einen Link oder lade die Instagram-JSON-Datei. ReelChef erkennt dieselbe Beitrags-ID auch über verschiedene Pfade wie `/p/` und `/reel/`. Groß- und Kleinschreibung der ID bleibt wichtig.
+2. Tippe beim Beitrag auf **Mit KI analysieren**. Füge Beschreibung, Caption oder Transkript ein oder wähle Screenshots und Videos. ReelChef ruft Instagram nicht ab. Der Link öffnet das Original und liefert allein keinen Rezeptinhalt.
+3. **Manuell** lässt sich der Auftrag kostenlos kopieren. Füge ihn selbst in ChatGPT ein und hänge die ausgewählten Dateien dort separat an, soweit dein Konto das Format unterstützt. Alternativ nutze Screenshots und Transkript. Prüfe vorab Rechte, Datenschutz und die Limits deines ChatGPT-Kontos. ReelChef sendet im manuellen Modus nichts an einen KI-Dienst.
+4. Kopiere die JSON-Antwort nach **JSON-Ergebnis von ChatGPT** und wähle **JSON prüfen und übernehmen**. Kontrolliere die Vorschau, besonders Allergene, Garzeiten, Portionen und Schätzungen. Ersetze Fragezeichen bei Zutaten durch echte Mengen oder korrigiere die Liste. Erst **Rezept speichern** übernimmt die Daten ins Kochbuch. Die Gesamtzeit steht in Minuten, die Einzelzeiten unter **Zeiten und Hinweise**.
+5. Links und gespeicherte Rezepte synchronisieren sich wie bisher. Zwischenstände, Auswahl und offene Vorschauen bleiben im Arbeitsspeicher des Tabs und gehen beim Neuladen oder Abmelden verloren. Bei Fehlern den Inhalt prüfen und den Auftrag gezielt erneut starten.
+
+### Optionale Gemini API für berechtigte Betreiber
+
+Lies zuerst die [Google-Bedingungen](https://ai.google.dev/gemini-api/terms), die [Regionsliste](https://ai.google.dev/gemini-api/docs/available-regions) und die [Preise](https://ai.google.dev/gemini-api/docs/pricing). Google beschränkt die Nutzung auf berufliche oder geschäftliche Zwecke und Personen ab 18 Jahren. Für Nutzer im EWR (einschließlich Deutschland), in der Schweiz und im Vereinigten Königreich verlangt Google Paid Services. Bei privater Verbrauchernutzung oder ungeklärten Voraussetzungen lass Gemini deaktiviert. ReelChef überprüft weder Aufenthaltsort noch Google-Tarif oder Alter selbst. Prüfe auch die Tarifbedingungen deines Hosters.
+
+**Nur bei zulässigem Einsatz** sind folgende Schritte nötig.
+
+1. Sichere dein Supabase-Projekt. Öffne im richtigen Projekt **SQL Editor → New query**, kopiere den gesamten Inhalt von [supabase/analysis.sql](supabase/analysis.sql) hinein und klicke **Run**. Diese separate Migration ist wiederholbar. Sie ergänzt Tageszähler, Ergebnis-Cache, RPC und den privaten Bucket `reelchef-temp` mit eigener RLS-Regel. Bestehende Tabellen und Regeln bleiben erhalten. Reserviere diesen Bucket ausschließlich für ReelChef.
+2. Kopiere unter **Authentication → Users** die UUID jedes berechtigten Kontos. Öffne in Vercel das ReelChef-Projekt und dann **Settings → Environment Variables**. Trage die folgenden Werte nur für die gewünschte Umgebung ein. Schlüssel als vertraulich markieren, nie mit `NEXT_PUBLIC_` beginnen lassen und weder in Git noch im Browser speichern.
+
+| Serverseitige Variable | Wert |
+|---|---|
+| `AI_ALLOWED_USERS` | Freigegebene Supabase-Benutzer-UUIDs, mit Komma getrennt. Ohne Liste hat niemand Zugriff. |
+| `SUPABASE_SERVICE_ROLE_KEY` | Serverseitiger Service-Role-Schlüssel desselben Projekts aus **Project Settings → API Keys**. Er umgeht RLS und muss geheim bleiben. |
+| `GEMINI_API_KEY` | Auf die Gemini API beschränkter Schlüssel des zulässigen Google-Projekts. |
+| `GEMINI_MODEL` | Exakte Modell-ID ohne `models/`, z. B. `gemini-3.1-flash-lite`. Keine automatische Modellwahl. |
+| `GEMINI_TERMS_CONFIRMED` | Nur nach Prüfung aller Voraussetzungen ausdrücklich `true` setzen. |
+| `AI_DAILY_LIMIT` | Optional, ganze Zahl 1 bis 100 pro Konto und UTC-Tag. Ohne Eintrag gelten fünf Versuche. |
+
+3. Die [Modellkarte](https://ai.google.dev/gemini-api/docs/models/gemini-3.1-flash-lite) führt das Beispiel als stabil für Text, Bilder und Video. Prüfe vor Freigabe [aktuelle Modelle](https://ai.google.dev/gemini-api/docs/models) und Verfügbarkeit im eigenen Projekt für [generateContent](https://ai.google.dev/api/generate-content). Dann in Vercel **Deployments → Redeploy** wählen. Zum Abschalten die Bestätigung entfernen und erneut deployen.
+4. Angemeldet unter **Importe → KI-Anbieter** Gemini auswählen. Das Tageslimit lässt sich für die aktuellen Anfragen weiter senken. Datenschutzhinweis prüfen, zustimmen und einzelne oder mehrere vorbereitete Beiträge analysieren. Die App arbeitet nacheinander und stoppt beim ersten Fehler. Eine Reservierung zählt auch bei fehlgeschlagenem Modellaufruf. Gleicher Text mit identischen Medien in gleicher Reihenfolge nutzt das gespeicherte Ergebnis pro Konto erneut. Kein automatischer Tarifwechsel, Modellwechsel oder erneuter KI-Aufruf. Das Anfragelimit ist keine feste Geldobergrenze.
+5. Bis zu sechs Dateien mit zusammen 12 MB pro Auftrag verwenden (MP4, MOV, JPEG, PNG, WebP). Für längere Clips kurze Ausschnitte oder Screenshots nutzen. Die Dateien gehen direkt in privaten Supabase Storage. Die Vercel-Funktion erhält nur Dateiverweise und Text, prüft die Sitzung, liest die Dateien, entfernt die Storage-Kopien und sendet den Inhalt samt Link [inline an Gemini](https://ai.google.dev/gemini-api/docs/video-understanding). Zeitbudget der Funktion 60 Sekunden, Gemini-Timeout 38 Sekunden. Speicher-, Netzwerk- und Laufzeitkontingente des eigenen Tarifs beachten.
+6. Bei abgebrochenem Upload können Reste verbleiben. Der Browser versucht die Löschung zusätzlich und prüft beim nächsten Auswählen von Gemini die 100 ältesten eigenen Objekte auf ein Alter über einer Stunde. Verwaiste Dateien lassen sich unter **Storage → reelchef-temp** entfernen. Analyseergebnisse und Zähler bleiben bis zur Löschung in Supabase oder bis zur Kontolöschung gespeichert. Den Cache bei Bedarf über **Table Editor → reelchef_results** gezielt für die jeweilige Benutzer-ID leeren. Dabei bleiben gespeicherte Rezepte erhalten.
 
 ## Hilfe bei Problemen
 

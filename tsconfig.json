@@ -9,6 +9,7 @@
     "moduleResolution": "bundler",
     "esModuleInterop": true,
     "noEmit": true,
+    "allowImportingTsExtensions": true,
     "isolatedModules": true,
     "plugins": [
       {
