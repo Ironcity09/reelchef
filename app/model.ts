@@ -9,6 +9,18 @@ export const categories = [
   "Beilage",
   "Sonstiges",
 ];
+export const categoryName = z
+  .string()
+  .trim()
+  .min(1)
+  .max(40)
+  .transform((name) => name.normalize("NFC").replace(/\s+/gu, " "));
+export const savedCategories = z.array(categoryName);
+export function matchCategory(names: string[], name: string) {
+  return names.find(
+    (item) => item.localeCompare(name, "de", { sensitivity: "accent" }) === 0,
+  );
+}
 export const diets = [
   "Mischkost",
   "Vegetarisch",
@@ -80,7 +92,7 @@ export const schema = z.object({
   notes: z.string().max(3000).optional(),
   minutes: number.int(),
   serves: number.int().max(100),
-  category: z.enum(categories),
+  category: categoryName,
   diet: z.enum(diets),
   url: source,
   image: z

@@ -55,6 +55,9 @@ test("Privates Konto mit simuliertem Supabase-Server", async ({ page }) => {
   await click("Privat anmelden");
   await expect(page.getByText("Deine Küche ist bereit")).toBeVisible();
   await click("Rezept hinzufügen");
+  await click("Neue Kategorie");
+  await page.getByLabel("Kategoriename").fill("Familienküche");
+  await click("Kategorie erstellen");
   for (const [key, value] of Object.entries({
     title: "Testgericht",
     minutes: "20",
@@ -65,12 +68,14 @@ test("Privates Konto mit simuliertem Supabase-Server", async ({ page }) => {
   await page.locator("input[type=file]").setInputFiles("public/192.png");
   await click("Rezept speichern");
   await expect(page.locator("dialog")).toContainText("Testgericht");
+  expect(data.recipes[0].category).toBe("Familienküche");
   expect(stored).toBe(true);
   expect(data.recipes[0].image.startsWith(user.id + "/")).toBe(true);
   await click("Schließen");
   data = {
     ...data,
     version: data.version + 1,
+    recipes: data.recipes.map((r) => ({ ...r, category: "Vom Tablet" })),
     inbox: [
       "https://www.instagram.com/reel/AnderesGeraet/",
       "https://www.instagram.com/reel/Zwei/",
@@ -79,8 +84,15 @@ test("Privates Konto mit simuliertem Supabase-Server", async ({ page }) => {
   await page.evaluate(() =>
     document.dispatchEvent(new Event("visibilitychange")),
   );
-  await click("Importe");
+  await page.getByRole("button", { name: /^Importe\b/ }).click();
   await expect(page.getByText("AnderesGeraet", { exact: true })).toBeVisible();
+  await click("Rezepte");
+  await click("Filter");
+  await page
+    .locator('select[aria-label="Kategorie"]')
+    .selectOption("Vom Tablet");
+  await expect(page.locator("article")).toContainText("Testgericht");
+  await page.getByRole("button", { name: /^Importe\b/ }).click();
   let attempts = 0;
   await page.route("**/api/analyze", (route) => {
     if (route.request().method() === "GET")

@@ -41,3 +41,22 @@ test("Einkauf nach Portionen und Einheit", () => {
 });
 test("Unvollständige Rezepte ablehnen", () =>
   assert.equal(imported.safeParse([{ title: "Reis" }]).success, false));
+test("Rezeptimport erlaubt eigene Kategorien und prüft ihre Länge", () => {
+  const recipe = {
+    id: crypto.randomUUID(),
+    title: "Reis",
+    category: "  Meal   Prep  ",
+    diet: "Vegan",
+    serves: 1,
+    minutes: 15,
+    ingredients: ingredients("100 g Reis"),
+    steps: ["Kochen"],
+    url: "",
+    image: "",
+    nutrition: "",
+  };
+  assert.equal(imported.parse([recipe])[0].category, "Meal Prep");
+  for (const category of [" ", "a".repeat(41)]) {
+    assert.equal(imported.safeParse([{ ...recipe, category }]).success, false);
+  }
+});
