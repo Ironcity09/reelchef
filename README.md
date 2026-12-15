@@ -54,6 +54,10 @@ Für die folgenden Schritte brauchst du keinen lokalen Programmcode und kein Ter
 
 ## 4. Anmelden und prüfen
 
+Bei `incomplete_key` enthält der veröffentlichte Build nur das Präfix `sb_publishable_`. Kopiere in Supabase unter **Project Settings → API Keys** den vollständigen Publishable Key desselben Projekts. Setze ihn in Vercel für **Production** und starte einen neuen Build. Verwende niemals einen Secret Key oder `service_role` im Browser.
+
+Mit **Konto → Verbindung prüfen** testest du den Zugang zu Supabase Auth ohne Passwort. Bei `invalid_api_key` prüfe Schlüssel und Projektzuordnung, bei `network_error` die Projekt-URL und Verbindung. Der Test prüft keine Konten oder Tabellen.
+
 - Auf dem Desktop unten links auf **Demo-Modus**, auf dem iPhone oben rechts auf den Kreis **D** tippen. Mit dem in Abschnitt 2 erstellten Konto anmelden.
 - Die private Sammlung beginnt leer. Demo-Rezepte werden nicht automatisch übertragen. Für einen Umzug vor der Anmeldung exportieren und danach die Datei unter **Importe → Rezepte importieren** auswählen.
 - Lege ein Testrezept mit Foto an, setze ein Herz und wähle es im Wochenplan aus. Öffne die App auf einem zweiten Gerät, melde dich an und prüfe Rezept, Foto und Wochenplan. Mit einem anderen Konto sollte die Sammlung leer sein.

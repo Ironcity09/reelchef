@@ -1,9 +1,14 @@
 import { createClient } from "@supabase/supabase-js";
 import type { State } from "./model";
 import { demo } from "./demo";
-const url = process.env.NEXT_PUBLIC_SUPABASE_URL,
-  key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-export const db = url && key ? createClient(url, key) : null;
+import { configurationError, diagnose } from "./auth";
+const url = (process.env.NEXT_PUBLIC_SUPABASE_URL ?? "")
+    .trim()
+    .replace(/\/+$/, ""),
+  key = (process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? "").trim();
+export const configError = configurationError(url, key);
+export const checkConnection = () => diagnose(url, key);
+export const db = !configError ? createClient(url, key) : null;
 const bucket = db?.storage.from("recipe-images");
 const local = "reelchef-v1";
 export function dataURL(blob: Blob): Promise<string> {
