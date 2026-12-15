@@ -733,3 +733,45 @@ dialog h2 {
     font-size: 13px;
   }
 }
+.queue .stat {
+  display: inline-block;
+  background: var(--soft);
+  color: var(--green);
+  padding: 5px 12px;
+  border-radius: 20px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.queue fieldset {
+  min-width: 0;
+}
+.queue summary {
+  cursor: pointer;
+  color: var(--green);
+  padding: 14px 0;
+  font-weight: 600;
+}
+.queue button {
+  min-height: 44px;
+}
+.queue button:disabled,
+.queue fieldset:disabled button {
+  opacity: 0.55;
+}
+.queue .primary,
+.queue .row {
+  margin-top: 14px;
+}
+.queue .row {
+  display: flex;
+  align-items: flex-start;
+}
+.queue [role="alert"] {
+  color: var(--ink);
+  font-weight: 600;
+}
+@media (max-width: 1024px) {
+  .shell :is(input:not([type="checkbox"]), textarea, select) {
+    font-size: 16px;
+  }
+}

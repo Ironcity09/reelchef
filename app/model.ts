@@ -28,30 +28,38 @@ export function instagram(input: string) {
     );
   return (
     "https://www.instagram.com/" +
-    (m[1] === "reels" ? "reel" : m[1]) +
+    m[1].toLowerCase().replace(/^reels$/, "reel") +
     "/" +
     m[2] +
     "/"
   );
 }
-export interface RecipeRecognizer {
-  recognize(url: string): Promise<Partial<Recipe> | null>;
+export function postId(url: string) {
+  return url.split("/")[4];
+}
+export interface RecipeRecognizer<T = Partial<Recipe>> {
+  recognize(input: {
+    url: string;
+    text: string;
+    media: { mimeType: string; data: string }[];
+  }): Promise<T>;
 }
 export function links(data: unknown) {
-  const found = new Set<string>(),
+  const found = new Map<string, string>(),
     stack = [data];
   while (stack.length) {
     const v = stack.pop();
     if (typeof v === "string") {
       try {
-        found.add(instagram(v));
+        const url = instagram(v);
+        found.set(postId(url), url);
       } catch {}
     } else if (v && typeof v === "object")
       for (const x of Object.values(v)) stack.push(x);
     if (found.size > 5000) throw Error("Maximal 5000 Beiträge pro Import.");
   }
   if (!found.size) throw Error("Keine Instagram-Beiträge gefunden.");
-  return [...found];
+  return [...found.values()];
 }
 const label = z.string().trim().min(1).max(120);
 const number = z.number().positive().max(100000);
@@ -68,6 +76,8 @@ const source = z
 export const schema = z.object({
   id: z.uuid(),
   title: label,
+  description: z.string().max(800).optional(),
+  notes: z.string().max(3000).optional(),
   minutes: number.int(),
   serves: number.int().max(100),
   category: z.enum(categories),

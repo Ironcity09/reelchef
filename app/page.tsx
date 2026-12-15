@@ -1,4 +1,5 @@
 "use client";
+import Queue from "./queue";
 import {
   useEffect,
   useRef,
@@ -29,18 +30,17 @@ import {
   Pencil,
   Link2,
   Leaf,
-  Play,
   ArrowUpRight,
   Check,
   Minus,
   Cloud,
-  NotebookPen,
 } from "lucide-react";
 import {
   empty,
   groceries,
   ingredients,
   instagram,
+  postId,
   links,
   imported,
   schema,
@@ -95,10 +95,12 @@ function choices(items: string[]) {
   return items.map((x) => <option key={x}>{x}</option>);
 }
 function Editor({
+  draft,
   recipe,
   url,
   save,
 }: {
+  draft?: boolean;
   recipe?: Recipe;
   url: string;
   save: (r: Recipe) => Promise<void>;
@@ -113,6 +115,8 @@ function Editor({
       const r = schema.parse({
         id: recipe?.id ?? crypto.randomUUID(),
         title: v("title"),
+        description: v("description"),
+        notes: v("notes"),
         minutes: +v("minutes"),
         serves: +v("serves"),
         category: v("category"),
@@ -138,7 +142,13 @@ function Editor({
   }
   return (
     <form onSubmit={submit}>
-      <h2>{recipe ? "Rezept bearbeiten" : "Neues Rezept"}</h2>
+      <h2>
+        {draft
+          ? "Rezeptvorschau"
+          : recipe
+            ? "Rezept bearbeiten"
+            : "Neues Rezept"}
+      </h2>
       <label>
         Gericht
         <input
@@ -148,6 +158,29 @@ function Editor({
           defaultValue={recipe?.title}
         />
       </label>
+      <label>
+        Kurzbeschreibung
+        <textarea
+          name="description"
+          maxLength={800}
+          defaultValue={recipe?.description}
+        />
+      </label>
+      <label>
+        Zeiten und Hinweise
+        <textarea
+          name="notes"
+          rows={3}
+          maxLength={3000}
+          defaultValue={recipe?.notes}
+        />
+      </label>
+      {draft && (
+        <p>
+          Bitte Schätzungen prüfen, fehlende Zeiten, Portionen und Mengen (?)
+          vor dem Speichern ergänzen. Ein Strich steht für keine Einheit.
+        </p>
+      )}
       <label>
         Rezeptbild
         <input
@@ -169,7 +202,7 @@ function Editor({
             type="number"
             min="1"
             required
-            defaultValue={recipe?.minutes}
+            defaultValue={recipe?.minutes || ""}
           />
         </label>
         <label>
@@ -180,7 +213,7 @@ function Editor({
             min="1"
             max="100"
             required
-            defaultValue={recipe?.serves ?? 2}
+            defaultValue={recipe ? recipe.serves || "" : 2}
           />
         </label>
         <label>
@@ -206,7 +239,7 @@ function Editor({
           required
           rows={5}
           defaultValue={recipe?.ingredients
-            .map((i) => [i.amount, i.unit || "-", i.name].join(" "))
+            .map((i) => [i.amount || "?", i.unit || "-", i.name].join(" "))
             .join("\n")}
           placeholder={"200 g Mehl\n2 Stück Eier\n0,5 TL Salz"}
         />
@@ -279,6 +312,7 @@ export default function Home() {
     [filters, toggle] = useState(false),
     [slide, move] = useState(0),
     [week, shift] = useState(0);
+  const [draft, setDraft] = useState<Recipe>();
   const currentAccount = useRef("");
   const [marked, mark] = useState<number[]>([]);
   useEffect(() => {
@@ -302,6 +336,7 @@ export default function Home() {
       currentAccount.current = u;
       const n = ++seq;
       lock(true);
+      setDraft(undefined);
       forget();
       set(empty);
       show("");
@@ -394,7 +429,9 @@ export default function Home() {
     mark([]);
     show("detail");
   }
-  function edit(link = "") {
+
+  function edit(link = "", proposal?: Recipe) {
+    setDraft(proposal);
     id("");
     source(link);
     show("edit");
@@ -505,9 +542,15 @@ export default function Home() {
       show("");
   }
   async function addLinks(items: string[]) {
-    const next = [...new Set([...items, ...inbox])].filter(
-      (x) => !recipes.some((r) => r.url === x),
-    );
+    const known = new Set([...inbox, ...recipes.map((r) => r.url)].map(postId));
+    const next = [
+      ...items.filter((x) => {
+        if (known.has(postId(x))) return false;
+        known.add(postId(x));
+        return true;
+      }),
+      ...inbox,
+    ];
     if (next.length > 5000) throw Error("Maximal 5000 offene Beiträge.");
     await save(
       { inbox: next },
@@ -975,30 +1018,18 @@ export default function Home() {
                 </button>
               </div>
             </div>
-            <h2 className="my-6">Offene Beiträge ({inbox.length})</h2>
-            {inbox.map((link) => (
-              <div className="panel mb-3 flex flex-wrap gap-4" key={link}>
-                <a href={link} target="_blank" rel="noreferrer">
-                  <Play />
-                  {link.split("/")[4]}
-                  <ArrowUpRight />
-                </a>
-                <button onClick={() => edit(link)}>
-                  <NotebookPen />
-                  Rezept ergänzen
-                </button>
-                <button
-                  aria-label="Beitrag entfernen"
-                  onClick={() =>
-                    save({ inbox: inbox.filter((x) => x !== link) })
-                  }
-                >
-                  <Trash2 />
-                </button>
-              </div>
-            ))}
           </>
         )}
+        <Queue
+          visiblePage={page === 5}
+          key={uid}
+          uid={uid}
+          inbox={inbox}
+          edit={edit}
+          remove={(link) =>
+            void save({ inbox: inbox.filter((x) => x !== link) })
+          }
+        />
       </main>
       <nav className="bottom">{[0, 1, 2, 3, 4].map(nav)}</nav>
       {modal ? (
@@ -1006,7 +1037,8 @@ export default function Home() {
           {alert}
           {modal === "edit" && (
             <Editor
-              recipe={selected}
+              draft={!selected && !!draft}
+              recipe={selected ?? draft}
               url={url}
               save={async (r) => {
                 if (
@@ -1038,6 +1070,8 @@ export default function Home() {
               </div>
               <h2>{selected.title}</h2>
               {meta(selected)}
+              <p>{selected.description}</p>
+              <p className="whitespace-pre-line">{selected.notes}</p>
               <p>
                 Nährwerte pro Portion · {selected.nutrition || "Keine Angaben"}
               </p>
